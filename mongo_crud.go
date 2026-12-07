@@ -152,6 +152,12 @@ func imprimir(ctx context.Context, cur *mongo.Cursor, err error) error {
 	return nil
 }
 
+func mostrarDocs(ctx context.Context, rotulo string, col *mongo.Collection, filtro any) error {
+	fmt.Println(rotulo)
+	cur, err := col.Find(ctx, filtro, options.Find().SetProjection(bson.D{{Key: "_id", Value: 0}}))
+	return imprimir(ctx, cur, err)
+}
+
 func buscar(ctx context.Context, col *mongo.Collection, filtro bson.D) (bson.M, error) {
 	var m bson.M
 	err := col.FindOne(ctx, filtro).Decode(&m)
@@ -231,6 +237,7 @@ func menuMongo(ctx context.Context, db *mongo.Database) {
 		case "1":
 			err = o.inserir(ctx, db)
 		case "2":
+			err = o.listar(ctx, db)
 		case "3":
 			err = o.atualizar(ctx, db)
 		case "4":
@@ -239,10 +246,6 @@ func menuMongo(ctx context.Context, db *mongo.Database) {
 			continue
 		}
 		if err != nil {
-			fmt.Println("Erro:", mensagemMongo(err))
-			continue
-		}
-		if err := o.listar(ctx, db); err != nil {
 			fmt.Println("Erro:", mensagemMongo(err))
 		}
 	}
@@ -264,8 +267,10 @@ func inserirCurso(ctx context.Context, db *mongo.Database) error {
 	if err != nil {
 		return err
 	}
-	_, err = col.InsertOne(ctx, append(bson.D{{Key: "id_curso", Value: id}}, d...))
-	return err
+	if _, err = col.InsertOne(ctx, append(bson.D{{Key: "id_curso", Value: id}}, d...)); err != nil {
+		return err
+	}
+	return mostrarDocs(ctx, "Documento inserido, como ficou no banco:", col, bson.D{{Key: "id_curso", Value: id}})
 }
 
 func atualizarCurso(ctx context.Context, db *mongo.Database) error {
@@ -282,8 +287,14 @@ func atualizarCurso(ctx context.Context, db *mongo.Database) error {
 	if err != nil {
 		return err
 	}
-	_, err = col.UpdateOne(ctx, bson.D{{Key: "id_curso", Value: id}}, bson.D{{Key: "$set", Value: set}})
-	return err
+	filtro := bson.D{{Key: "id_curso", Value: id}}
+	if err := mostrarDocs(ctx, "Antes:", col, filtro); err != nil {
+		return err
+	}
+	if _, err = col.UpdateOne(ctx, filtro, bson.D{{Key: "$set", Value: set}}); err != nil {
+		return err
+	}
+	return mostrarDocs(ctx, "Depois, como ficou no banco:", col, filtro)
 }
 
 func removerCurso(ctx context.Context, db *mongo.Database) error {
@@ -306,7 +317,7 @@ func removerCurso(ctx context.Context, db *mongo.Database) error {
 		return err
 	}
 	fmt.Printf("Curso removido. Estudantes com vínculo ajustado para curso null (ON DELETE SET NULL): %d\n", u.ModifiedCount)
-	return nil
+	return mostrarDocs(ctx, "Busca pelo id_curso no banco:", db.Collection("curso"), bson.D{{Key: "id_curso", Value: id}})
 }
 
 func listarEstudantes(ctx context.Context, db *mongo.Database) error {
@@ -327,8 +338,11 @@ func inserirEstudante(ctx context.Context, db *mongo.Database) error {
 		}
 	}
 	doc := append(bson.D{{Key: "mat_estudante", Value: mat}, {Key: "usuario", Value: usuario}}, d...)
-	_, err = db.Collection("estudante").InsertOne(ctx, append(doc, bson.E{Key: "vinculos", Value: bson.A{}}))
-	return err
+	col := db.Collection("estudante")
+	if _, err = col.InsertOne(ctx, append(doc, bson.E{Key: "vinculos", Value: bson.A{}})); err != nil {
+		return err
+	}
+	return mostrarDocs(ctx, "Documento inserido, como ficou no banco:", col, bson.D{{Key: "mat_estudante", Value: mat}})
 }
 
 func atualizarEstudante(ctx context.Context, db *mongo.Database) error {
@@ -342,8 +356,14 @@ func atualizarEstudante(ctx context.Context, db *mongo.Database) error {
 	if err != nil {
 		return err
 	}
-	_, err = col.UpdateOne(ctx, bson.D{{Key: "mat_estudante", Value: mat}}, bson.D{{Key: "$set", Value: set}})
-	return err
+	filtro := bson.D{{Key: "mat_estudante", Value: mat}}
+	if err := mostrarDocs(ctx, "Antes:", col, filtro); err != nil {
+		return err
+	}
+	if _, err = col.UpdateOne(ctx, filtro, bson.D{{Key: "$set", Value: set}}); err != nil {
+		return err
+	}
+	return mostrarDocs(ctx, "Depois, como ficou no banco:", col, filtro)
 }
 
 func removerEstudante(ctx context.Context, db *mongo.Database) error {
@@ -369,7 +389,7 @@ func removerEstudante(ctx context.Context, db *mongo.Database) error {
 		return err
 	}
 	fmt.Printf("Estudante removido junto com seus vínculos. Turmas de onde a matrícula saiu (ON DELETE CASCADE de cursa): %d\n", u.ModifiedCount)
-	return nil
+	return mostrarDocs(ctx, "Busca pela mat_estudante no banco:", db.Collection("estudante"), bson.D{{Key: "mat_estudante", Value: mat}})
 }
 
 func listarUsuarios(ctx context.Context, db *mongo.Database) error {
@@ -404,8 +424,10 @@ func inserirUsuario(ctx context.Context, db *mongo.Database) error {
 	if err != nil {
 		return err
 	}
-	_, err = col.UpdateOne(ctx, bson.D{{Key: campoMat, Value: mat}}, bson.D{{Key: "$set", Value: bson.D{{Key: "usuario", Value: u}}}})
-	return err
+	if _, err = col.UpdateOne(ctx, bson.D{{Key: campoMat, Value: mat}}, bson.D{{Key: "$set", Value: bson.D{{Key: "usuario", Value: u}}}}); err != nil {
+		return err
+	}
+	return mostrarDocs(ctx, "Usuário inserido, como ficou o "+col.Name()+" no banco:", col, bson.D{{Key: campoMat, Value: mat}})
 }
 
 func lerCpf() (int64, error) {
@@ -435,11 +457,23 @@ func atualizarUsuario(ctx context.Context, db *mongo.Database) error {
 		return err
 	}
 	for _, nome := range []string{"estudante", "professor"} {
-		r, err := db.Collection(nome).UpdateMany(ctx, filtro, bson.D{{Key: "$set", Value: set}})
+		col := db.Collection(nome)
+		n, err := col.CountDocuments(ctx, filtro)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%s: %d documento(s) atualizado(s)\n", nome, r.ModifiedCount)
+		if n == 0 {
+			continue
+		}
+		if err := mostrarDocs(ctx, nome+", antes:", col, filtro); err != nil {
+			return err
+		}
+		if _, err := col.UpdateMany(ctx, filtro, bson.D{{Key: "$set", Value: set}}); err != nil {
+			return err
+		}
+		if err := mostrarDocs(ctx, nome+", depois, como ficou no banco:", col, filtro); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -451,12 +485,33 @@ func removerUsuario(ctx context.Context, db *mongo.Database) error {
 	}
 	total := int64(0)
 	for _, nome := range []string{"estudante", "professor"} {
-		r, err := db.Collection(nome).UpdateMany(ctx, bson.D{{Key: "usuario.cpf", Value: cpf}}, bson.D{{Key: "$set", Value: bson.D{{Key: "usuario", Value: nil}}}})
+		col := db.Collection(nome)
+		var afetados []struct {
+			ID bson.ObjectID `bson:"_id"`
+		}
+		cur, err := col.Find(ctx, bson.D{{Key: "usuario.cpf", Value: cpf}}, options.Find().SetProjection(bson.D{{Key: "_id", Value: 1}}))
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%s: usuário removido de %d documento(s) (ON DELETE SET NULL)\n", nome, r.ModifiedCount)
+		if err := cur.All(ctx, &afetados); err != nil {
+			return err
+		}
+		if len(afetados) == 0 {
+			continue
+		}
+		ids := bson.A{}
+		for _, a := range afetados {
+			ids = append(ids, a.ID)
+		}
+		r, err := col.UpdateMany(ctx, bson.D{{Key: "usuario.cpf", Value: cpf}}, bson.D{{Key: "$set", Value: bson.D{{Key: "usuario", Value: nil}}}})
+		if err != nil {
+			return err
+		}
 		total += r.ModifiedCount
+		rotulo := fmt.Sprintf("%s: usuário removido de %d documento(s) (ON DELETE SET NULL), como ficou no banco:", nome, r.ModifiedCount)
+		if err := mostrarDocs(ctx, rotulo, col, bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: ids}}}}); err != nil {
+			return err
+		}
 	}
 	if total == 0 {
 		return errNaoEncontrado
@@ -465,8 +520,13 @@ func removerUsuario(ctx context.Context, db *mongo.Database) error {
 }
 
 func listarVinculos(ctx context.Context, db *mongo.Database) error {
+	return vinculos(ctx, db, bson.D{})
+}
+
+func vinculos(ctx context.Context, db *mongo.Database, filtro bson.D) error {
 	cur, err := db.Collection("estudante").Aggregate(ctx, mongo.Pipeline{
 		{{Key: "$unwind", Value: "$vinculos"}},
+		{{Key: "$match", Value: filtro}},
 		{{Key: "$project", Value: bson.D{{Key: "_id", Value: 0}, {Key: "mat_estudante", Value: 1}, {Key: "vinculo", Value: "$vinculos"}}}},
 		{{Key: "$sort", Value: bson.D{{Key: "vinculo.id_vinculo", Value: 1}}}},
 	})
@@ -495,8 +555,11 @@ func inserirVinculo(ctx context.Context, db *mongo.Database) error {
 		return err
 	}
 	novo := append(bson.D{{Key: "id_vinculo", Value: id}}, d...)
-	_, err = col.UpdateOne(ctx, bson.D{{Key: "mat_estudante", Value: mat}}, bson.D{{Key: "$push", Value: bson.D{{Key: "vinculos", Value: novo}}}})
-	return err
+	if _, err = col.UpdateOne(ctx, bson.D{{Key: "mat_estudante", Value: mat}}, bson.D{{Key: "$push", Value: bson.D{{Key: "vinculos", Value: novo}}}}); err != nil {
+		return err
+	}
+	fmt.Println("Vínculo inserido, como ficou no banco:")
+	return vinculos(ctx, db, bson.D{{Key: "vinculos.id_vinculo", Value: id}})
 }
 
 func atualizarVinculo(ctx context.Context, db *mongo.Database) error {
@@ -526,8 +589,15 @@ func atualizarVinculo(ctx context.Context, db *mongo.Database) error {
 			}
 		}
 	}
-	_, err = col.UpdateOne(ctx, filtro, bson.D{{Key: "$set", Value: set}})
-	return err
+	fmt.Println("Antes:")
+	if err := vinculos(ctx, db, filtro); err != nil {
+		return err
+	}
+	if _, err = col.UpdateOne(ctx, filtro, bson.D{{Key: "$set", Value: set}}); err != nil {
+		return err
+	}
+	fmt.Println("Depois, como ficou no banco:")
+	return vinculos(ctx, db, filtro)
 }
 
 func removerVinculo(ctx context.Context, db *mongo.Database) error {
@@ -544,5 +614,6 @@ func removerVinculo(ctx context.Context, db *mongo.Database) error {
 	if r.ModifiedCount == 0 {
 		return errNaoEncontrado
 	}
-	return nil
+	fmt.Println("Vínculo removido. Busca pelo id_vinculo no banco:")
+	return vinculos(ctx, db, bson.D{{Key: "vinculos.id_vinculo", Value: id}})
 }

@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -189,6 +191,7 @@ func menu(ctx context.Context, conn *pgx.Conn) {
 		case "1":
 			err = inserir(ctx, conn, t)
 		case "2":
+			err = listar(ctx, conn, t)
 		case "3":
 			err = atualizar(ctx, conn, t)
 		case "4":
@@ -197,10 +200,6 @@ func menu(ctx context.Context, conn *pgx.Conn) {
 			continue
 		}
 		if err != nil {
-			fmt.Println("Erro:", mensagem(err))
-			continue
-		}
-		if err := listar(ctx, conn, t); err != nil {
 			fmt.Println("Erro:", mensagem(err))
 		}
 	}
@@ -256,7 +255,7 @@ func sqlInserir(t tabela, cs []coluna) string {
 	for i, c := range cs {
 		params[i] = parametro(c, i+1)
 	}
-	return fmt.Sprintf("INSERT INTO universidade.%s (%s) VALUES (%s)", t.nome, nomes(cs, ""), strings.Join(params, ", "))
+	return fmt.Sprintf("INSERT INTO universidade.%s AS t (%s) VALUES (%s) RETURNING row_to_json(t)", t.nome, nomes(cs, ""), strings.Join(params, ", "))
 }
 
 func sqlAtualizar(t tabela, cs []coluna) string {
@@ -264,11 +263,24 @@ func sqlAtualizar(t tabela, cs []coluna) string {
 	for i, c := range cs {
 		sets[i] = c.nome + " = " + parametro(c, i+1)
 	}
-	return fmt.Sprintf("UPDATE universidade.%s SET %s", t.nome, strings.Join(sets, ", ")) + sqlWhere(chaves(t), len(cs)+1)
+	return fmt.Sprintf("UPDATE universidade.%s AS t SET %s", t.nome, strings.Join(sets, ", ")) + sqlWhere(chaves(t), len(cs)+1) + " RETURNING row_to_json(t)"
 }
 
 func sqlRemover(t tabela) string {
-	return "DELETE FROM universidade." + t.nome + sqlWhere(chaves(t), 1)
+	return "DELETE FROM universidade." + t.nome + " AS t" + sqlWhere(chaves(t), 1) + " RETURNING row_to_json(t)"
+}
+
+func sqlJSON(t tabela) string {
+	return "SELECT row_to_json(t) FROM universidade." + t.nome + " AS t" + sqlWhere(chaves(t), 1)
+}
+
+func mostrarJSON(rotulo string, j []byte) {
+	var b bytes.Buffer
+	if json.Indent(&b, j, "", "  ") != nil {
+		b.Reset()
+		b.Write(j)
+	}
+	fmt.Printf("%s\n%s\n", rotulo, b.String())
 }
 
 func valor(v *string) string {
@@ -295,7 +307,11 @@ func listar(ctx context.Context, conn *pgx.Conn, t tabela) error {
 	defer rows.Close()
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(w, "\nuniversidade.%s\n%s\n", t.nome, nomes(t.colunas, "\t"))
+	fmt.Fprintf(w, "\nuniversidade.%s\n", t.nome)
+	for _, c := range t.colunas {
+		fmt.Fprint(w, c.nome, "\t")
+	}
+	fmt.Fprintln(w)
 	total := 0
 	for rows.Next() {
 		vals, ptrs := linha(len(t.colunas))
@@ -334,11 +350,12 @@ func inserir(ctx context.Context, conn *pgx.Conn, t tabela) error {
 	if len(cs) == 0 {
 		return errors.New("nenhum campo informado")
 	}
-	tag, err := conn.Exec(ctx, sqlInserir(t, cs), args...)
-	if err == nil {
-		fmt.Println(tag.String())
+	var j []byte
+	if err := conn.QueryRow(ctx, sqlInserir(t, cs), args...).Scan(&j); err != nil {
+		return err
 	}
-	return err
+	mostrarJSON("Registro inserido, como ficou no banco:", j)
+	return nil
 }
 
 func atualizar(ctx context.Context, conn *pgx.Conn, t tabela) error {
@@ -371,22 +388,34 @@ func atualizar(ctx context.Context, conn *pgx.Conn, t tabela) error {
 	if len(cs) == 0 {
 		return errors.New("nenhum campo alterado")
 	}
-	tag, err := conn.Exec(ctx, sqlAtualizar(t, cs), append(args, chave...)...)
-	if err == nil {
-		fmt.Println(tag.String())
+	var antes, depois []byte
+	if err := conn.QueryRow(ctx, sqlJSON(t), chave...).Scan(&antes); err != nil {
+		return err
 	}
-	return err
+	if err := conn.QueryRow(ctx, sqlAtualizar(t, cs), append(args, chave...)...).Scan(&depois); err != nil {
+		return err
+	}
+	mostrarJSON("Antes:", antes)
+	mostrarJSON("Depois, como ficou no banco:", depois)
+	return nil
 }
 
 func remover(ctx context.Context, conn *pgx.Conn, t tabela) error {
 	fmt.Println("Informe a chave do registro a remover.")
-	tag, err := conn.Exec(ctx, sqlRemover(t), lerChave(t)...)
+	chave := lerChave(t)
+	var j []byte
+	err := conn.QueryRow(ctx, sqlRemover(t), chave...).Scan(&j)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errors.New("registro não encontrado")
+	}
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return errors.New("registro não encontrado")
+	mostrarJSON("Registro removido:", j)
+	err = conn.QueryRow(ctx, sqlJSON(t), chave...).Scan(&j)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("o registro ainda aparece na busca pela chave: %v", err)
 	}
-	fmt.Println(tag.String())
+	fmt.Println("Busca pela chave no banco: nenhum registro encontrado.")
 	return nil
 }
