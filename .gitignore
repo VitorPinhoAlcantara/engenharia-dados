@@ -1,0 +1,5 @@
+.env
+*.exe
+
+.local/
+hop/env/dev-config.json

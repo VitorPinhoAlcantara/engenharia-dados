@@ -1,0 +1,16 @@
+{
+  "name": "mongo",
+  "connectionType": "STANDARD",
+  "hostname": "${MONGO_HOST}",
+  "port": "27017",
+  "dbName": "universidade",
+  "authenticationDatabaseName": "admin",
+  "authenticationUser": "${MONGO_USER}",
+  "authenticationPassword": "${MONGO_PASSWORD}",
+  "authenticationMechanism": "SCRAM_SHA_256",
+  "connectTimeoutMs": "10000",
+  "socketTimeoutMs": "60000",
+  "usingAllReplicaSetMembers": false,
+  "usingSslSocketFactory": false,
+  "journaled": false
+}

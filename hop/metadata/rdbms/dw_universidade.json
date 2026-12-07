@@ -1,0 +1,27 @@
+{
+  "rdbms": {
+    "POSTGRESQL": {
+      "databaseName": "dw_universidade",
+      "pluginId": "POSTGRESQL",
+      "accessType": 0,
+      "hostname": "${PG_HOST}",
+      "password": "${ETL_PASSWORD}",
+      "pluginName": "PostgreSQL",
+      "port": "${PG_PORT}",
+      "attributes": {
+        "EXTRA_OPTION_POSTGRESQL.sslmode": "require",
+        "EXTRA_OPTION_POSTGRESQL.reWriteBatchedInserts": "true",
+        "SUPPORTS_BOOLEAN_DATA_TYPE": "Y",
+        "SUPPORTS_TIMESTAMP_DATA_TYPE": "Y",
+        "QUOTE_ALL_FIELDS": "N",
+        "FORCE_IDENTIFIERS_TO_LOWERCASE": "N",
+        "FORCE_IDENTIFIERS_TO_UPPERCASE": "N",
+        "PRESERVE_RESERVED_WORD_CASE": "Y",
+        "PREFERRED_SCHEMA_NAME": "estrela"
+      },
+      "manualUrl": "",
+      "username": "etl"
+    }
+  },
+  "name": "dw_universidade"
+}

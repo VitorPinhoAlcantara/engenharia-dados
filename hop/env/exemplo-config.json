@@ -1,0 +1,10 @@
+{
+  "variables": [
+    { "name": "PG_HOST", "value": "database-1.clko2maaw8fi.us-east-1.rds.amazonaws.com", "description": "" },
+    { "name": "PG_PORT", "value": "5432", "description": "" },
+    { "name": "ETL_PASSWORD", "value": "", "description": "Senha do usuario etl" },
+    { "name": "MONGO_HOST", "value": "", "description": "IP publico atual da EC2" },
+    { "name": "MONGO_USER", "value": "admin", "description": "" },
+    { "name": "MONGO_PASSWORD", "value": "", "description": "" }
+  ]
+}
