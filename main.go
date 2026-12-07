@@ -133,6 +133,15 @@ func main() {
 		if _, err := conn.Exec(ctx, sql+ajusteSequencias); err != nil {
 			sair("Falha ao carregar o script:", errors.New(mensagem(err)))
 		}
+		var temETL bool
+		if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", usuarioETL).Scan(&temETL); err != nil {
+			sair("Falha ao verificar o usuário etl:", err)
+		}
+		if temETL {
+			if _, err := conn.Exec(ctx, permissoesFonte); err != nil {
+				sair("Falha ao devolver a leitura ao usuário etl:", errors.New(mensagem(err)))
+			}
+		}
 		fmt.Println("Esquema universidade criado e populado.")
 	case "migrar":
 		conn := conectarPG(ctx)
