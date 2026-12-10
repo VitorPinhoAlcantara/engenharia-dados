@@ -60,15 +60,15 @@ func TestGeradoresSQL(t *testing.T) {
 	casos := []struct{ obtido, esperado string }{
 		{
 			sqlInserir(leciona, leciona.colunas),
-			"INSERT INTO universidade.leciona AS t (id_turma, mat_professor) VALUES ($1::text::int, $2::text::universidade.matricula) RETURNING row_to_json(t)",
+			"INSERT INTO universidade.leciona AS t (id_turma, mat_professor) VALUES ($1::text::int, $2::text::varchar) RETURNING row_to_json(t)",
 		},
 		{
 			sqlAtualizar(professor, professor.colunas[5:7]),
-			"UPDATE universidade.professor AS t SET tipo_jornada_trabalho = $1::text::universidade.tipo_jornada, salario = $2::text::float8 WHERE mat_professor = $3::text::universidade.matricula RETURNING row_to_json(t)",
+			"UPDATE universidade.professor AS t SET tipo_jornada_trabalho = $1::text::universidade.tipo_jornada, salario = $2::text::float8 WHERE mat_professor = $3::text::varchar RETURNING row_to_json(t)",
 		},
 		{
 			sqlRemover(leciona),
-			"DELETE FROM universidade.leciona AS t WHERE id_turma = $1::text::int AND mat_professor = $2::text::universidade.matricula RETURNING row_to_json(t)",
+			"DELETE FROM universidade.leciona AS t WHERE id_turma = $1::text::int AND mat_professor = $2::text::varchar RETURNING row_to_json(t)",
 		},
 	}
 	for _, c := range casos {

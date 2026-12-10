@@ -41,7 +41,7 @@ type tabela struct {
 
 var tabelas = []tabela{
 	{"usuario", []coluna{
-		{"cpf", "universidade.tipo_cpf", true},
+		{"cpf", "int8", true},
 		{"nome", "varchar", false},
 		{"data_nascimento", "date", false},
 		{"email", "varchar[]", false},
@@ -50,8 +50,8 @@ var tabelas = []tabela{
 		{"senha", "varchar", false},
 	}},
 	{"professor", []coluna{
-		{"mat_professor", "universidade.matricula", true},
-		{"cpf", "universidade.tipo_cpf", false},
+		{"mat_professor", "varchar", true},
+		{"cpf", "int8", false},
 		{"departamento", "varchar", false},
 		{"formacao", "universidade.tipo_formacao", false},
 		{"data_admissao", "date", false},
@@ -67,7 +67,7 @@ var tabelas = []tabela{
 	}},
 	{"leciona", []coluna{
 		{"id_turma", "int", true},
-		{"mat_professor", "universidade.matricula", true},
+		{"mat_professor", "varchar", true},
 	}},
 }
 
